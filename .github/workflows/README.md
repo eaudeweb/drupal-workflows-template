@@ -76,6 +76,7 @@ Configure these in **Settings** → **Secrets and variables** → **Actions** �
 | `ENABLE_NODEJS`            | (Optional) Flag to enable Node.js setup during workflow execution. When `true`, `actions/setup-node` is executed. |  `true`/`false` |
 | `NODE_VERSION_FILE`        | (Optional) Disk path to the Node.js version (e.g. `.nvmrc`, `.node-version`)                                      | `.nvmrc` |
 | `COMPILE_THEME_SCRIPT`     | (Optional) Disk path to the theme compilation script executed during the deployments - [see](https://github.com/eaudeweb/iucn.org/blob/main/.github/workflows/deploy-dev.yml#L31). If empty, the compile step is skipped. | `scripts/compile-theme.sh` |
+| `TEST_ENABLE_MAINTENANCE_MODE` / `DEV_ENABLE_MAINTENANCE_MODE` | (Optional) Put the TEST/DEV instance in maintenance mode during the deployments. Defaults to `true`, set it to `false` to keep the instance online. For PROD, maintenance mode is chosen when the deployment is started. | `false` |
 
 > **Important**: Same variables and secrets are needed for the test environment workflows, prefixed with `TEST_` instead of `PROD_`.
 
