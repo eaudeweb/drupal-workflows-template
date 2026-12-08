@@ -24,6 +24,8 @@ This template includes the following workflows:
 - **Database Sync** - database synchronization between environments
 - **Cleanup Git Tags** - cleanup old Git tags and branches based on a specified date/count retention policy
 - **Quality assurance** - code quality checks (PHPLint, PHPMD, PHPCS, PHPStan) on pull requests and pushes to `main`/`master`
+- **Playwright tests** - visual tests and accessibility checks (axe, Pa11y) on the TEST instance after each TEST deployment - opt-in, see [Playwright variables](#playwright-variables)
+- **Refresh Playwright Visual Baselines** - captures the reference screenshots from PROD and publishes them to Nextcloud, after each PROD to TEST sync - opt-in
 
 ## Project Configuration
 
@@ -90,6 +92,47 @@ The PHP version used for the checks is `PROD_PHP_VERSION`. The variables below a
 | `QA_PHPCS_STANDARDS` | PHPCS standards, or path to a ruleset file (e.g. `phpcs.xml`)               | `Drupal,DrupalPractice` |
 | `QA_PHPSTAN`         | Run PHPStan (uses `phpstan.neon` from the project root, if present)         | `false` |
 | `QA_PHPSTAN_LEVEL`   | PHPStan level (1..9)                                                        | `5` |
+
+#### Playwright variables
+
+The Playwright workflows (`playwright.yml`, `playwright-visual-baseline.yml`) are synced to every project, but they only run when the `ENABLE_PLAYWRIGHT` variable is `true`. In the other projects their jobs are skipped.
+
+They run:
+
+- **Playwright tests** - after each successful `Deploy TEST instance`, or manually. The visual tests compare the TEST instance with the reference screenshots from Nextcloud. The accessibility checks run only when `playwright.a11y.config.ts` exists in the Playwright directory. The reports are uploaded to `<TEST_NEXTCLOUD_PATH>/playwright/`.
+- **Refresh Playwright Visual Baselines** - after each successful `Sync PRODUCTION to TEST` or `Dump PROD SQL database`, or manually. The reference screenshots are captured from `PROD_URL` and published to Nextcloud.
+
+The two workflows never run at the same time, so the baselines are not downloaded while they are being published.
+
+Variables:
+
+| Variable Name          | Description                                                                         | Default |
+|------------------------|-------------------------------------------------------------------------------------|---------|
+| `ENABLE_PLAYWRIGHT`    | Enable the Playwright workflows                                                     | `false` |
+| `PLAYWRIGHT_RUNNER`    | Runner label for the Playwright jobs (needs Docker and permissions to install the browser dependencies) | `docker` |
+| `PLAYWRIGHT_DIR`       | Directory of the Playwright project, relative to the repository root               | `playwright` |
+| `PROD_URL`             | Website from which the reference screenshots are captured                           | |
+| `TEST_URL`             | Website that is tested                                                              | |
+| `NEXTCLOUD_BASE_URL`   | Nextcloud base URL                                                                  | |
+| `PROD_NEXTCLOUD_PATH`  | Nextcloud path where the reference screenshots are published                        | |
+| `TEST_NEXTCLOUD_PATH`  | Nextcloud path where the reports are uploaded (in the `playwright/` subdirectory)   | |
+
+Secrets (besides `NEXTCLOUD_USER` and `NEXTCLOUD_APP_PASSWORD`):
+
+| Secret Name                       | Description |
+|-----------------------------------|-------------|
+| `TEST_USERNAME` / `TEST_PASSWORD` | (Optional) Basic auth credentials of the TEST instance |
+| `PROD_USERNAME` / `PROD_PASSWORD` | (Optional) Basic auth credentials of the PROD instance, usually only needed before the go-live |
+
+The Playwright directory of the project must contain:
+
+- `.nvmrc` and `package-lock.json`;
+- `bin/baselines.sh`, which downloads (`pull`) or publishes (`push`) the reference screenshots, using the `NEXTCLOUD_*` environment variables;
+- the npm scripts `reference` (captures the reference screenshots from `PROD_URL`), `a11y` (axe) and `pa11y`;
+- a Playwright project named `test`, which writes its report in `playwright-report/`;
+- (optional) `playwright.a11y.config.ts`, which writes its report in `playwright-report-a11y/` and `a11y-output/`.
+
+The basic auth credentials are empty when the secrets are not set, so the Playwright config should only send them when they have a value.
 
 > **Note**: Each job supports the `RUNNER_LABEL` variable (`${{ vars.RUNNER_LABEL }}`) to override the default runner. If not set, the default runner label `drupal-runner-v2` is used.
 
