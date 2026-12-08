@@ -1,3 +1,5 @@
+# DO NOT EDIT - This file is managed by the template repository.
+# Source: https://github.com/eaudeweb/drupal-workflows-template
 on:
   workflow_dispatch:
     inputs:
@@ -5,7 +7,7 @@ on:
         type: boolean
         description: 'Fail when configuration overridden'
         required: true
-        default: false
+        default: true
       sql_backup:
         type: boolean
         description: 'Create SQL backup'
@@ -22,18 +24,20 @@ jobs:
   create_release_archive:
     uses: ./.github/workflows/lib.create-release-archive.yml
     with:
-      # runner:              ${{ vars.RUNNER_LABEL }}
+      runner:                ${{ vars.PROD_RUNNER }}
       php_version:           ${{ vars.PROD_PHP_VERSION }}
       checkout_ref:          ${{ github.event.release.tag_name }}
       enable_nodejs:         ${{ vars.ENABLE_NODEJS }}
       node_version_file:     ${{ vars.NODE_VERSION_FILE }}
       compile_theme_script:  ${{ vars.COMPILE_THEME_SCRIPT }}
+      install_dev:           ${{ vars.PROD_INSTALL_DEV }}
       use_ref_as_release_id: true
 
   deploy_release:
     uses: ./.github/workflows/lib.deploy-release.yml
     needs: create_release_archive
     with:
+      runner:              ${{ vars.PROD_RUNNER }}
       release_id:          ${{ needs.create_release_archive.outputs.release_id }}
       release_filename:    ${{ needs.create_release_archive.outputs.release_filename }}
       project_dir:         ${{ vars.PROD_PROJECT_DIR }}
@@ -53,12 +57,14 @@ jobs:
     uses: ./.github/workflows/lib.update-instance.yml
     needs: deploy_release
     with:
+      runner:                  ${{ vars.PROD_RUNNER }}
       project_dir:             ${{ vars.PROD_PROJECT_DIR }}
       enable_maintenance_mode: ${{ inputs.enable_maintenance_mode }}
       cleanup_dir:             ${{ vars.PROD_ARTIFACTS_DIR }}
       retain:                  ${{ vars.RETAIN_RELEASES }}
       deployment_url:          ${{ vars.PROD_URL }}
       notify_success:          true
+      enable_extra_modules:    ${{ vars.PROD_ENABLE_EXTRA_MODULES }}
     secrets:
       ssh_user:           ${{ secrets.PROD_SSH_USER }}
       ssh_host:           ${{ secrets.PROD_SSH_HOST }}
@@ -72,6 +78,7 @@ jobs:
     needs: [create_release_archive, deploy_release, update_instance]
     if: failure()
     with:
+      runner:         ${{ vars.PROD_RUNNER }}
       deployment_url: ${{ vars.PROD_URL }}
     secrets:
       discord_webhook: ${{ secrets.DISCORD_WEBHOOK }}

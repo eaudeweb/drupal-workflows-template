@@ -1,3 +1,5 @@
+# DO NOT EDIT - This file is managed by the template repository.
+# Source: https://github.com/eaudeweb/drupal-workflows-template
 on:
   workflow_call:
     inputs:
@@ -9,9 +11,9 @@ on:
         type: string
         required: true
       enable_maintenance_mode:
-        type: boolean
+        type: string
         required: false
-        default: true
+        default: 'true'
       cleanup_dir:
         type: string
         required: true
@@ -30,6 +32,10 @@ on:
         type: boolean
         required: false
         default: false
+      enable_extra_modules:
+        type: string
+        required: false
+        default: ''
     secrets:
       ssh_user:
         required: true
@@ -49,7 +55,7 @@ on:
 jobs:
   update_instance:
     name: 'Update Drupal instance'
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.runner || 'drupal-runner-v2' }}
     steps:
       - name: 'Update the Drupal instance'
         id: release
@@ -57,6 +63,7 @@ jobs:
         with:
           path:                    ${{ inputs.project_dir }}
           enable_maintenance_mode: ${{ inputs.enable_maintenance_mode }}
+          enable_extra_modules:    ${{ inputs.enable_extra_modules }}
           statuscake_api_key:      ${{ secrets.statuscake_api_key }}
           statuscake_test_id:      ${{ secrets.statuscake_test_id }}
 
@@ -83,6 +90,6 @@ jobs:
         if: inputs.notify_success
         run: >
           curl -X POST -F "content=:white_check_mark: ${{ github.repository }} release **${{ github.ref_name }}** was
-          successfully deployed on [${{ inputs.deployment_url }}](${{ inputs.deployment_url }}).
+          successfully deployed on <${{ inputs.deployment_url }}>.
           [view action run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
           ${{ secrets.discord_webhook }}

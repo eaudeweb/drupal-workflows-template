@@ -1,3 +1,5 @@
+# DO NOT EDIT - This file is managed by the template repository.
+# Source: https://github.com/eaudeweb/drupal-workflows-template
 on:
   workflow_call:
     inputs:
@@ -17,9 +19,9 @@ on:
         required: false
         default: false
       enable_nodejs:
-        type: boolean
+        type: string
         required: false
-        default: false
+        default: ''
       node_version_file:
         type: string
         required: false
@@ -28,6 +30,10 @@ on:
         type: string
         required: false
         default: ''
+      install_dev:
+        type: string
+        required: false
+        default: 'false'
     outputs:
       release_filename:
         value: ${{ jobs.create_release_archive.outputs.release_filename }}
@@ -37,7 +43,7 @@ on:
 jobs:
   create_release_archive:
     name: 'Create release archive'
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.runner || 'drupal-runner-v2' }}
     outputs:
       release_filename: ${{ steps.artifact.outputs.filename }}
       release_id: ${{ steps.release_id.outputs.value }}
@@ -52,21 +58,21 @@ jobs:
           exit 1
 
       - name: 'Checkout source code'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 1
           ref: ${{ inputs.checkout_ref }}
 
       - name: 'Setup nodejs'
         if: inputs.enable_nodejs == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version-file: ${{ inputs.node_version_file }}
 
       - name: 'Install dependencies'
         uses: eaudeweb/drupal-install-action@1.x
         with:
-          dev: false
+          dev: ${{ inputs.install_dev || 'false' }}
           php: /usr/bin/php${{ inputs.php_version }}
 
       - name: 'Compile theme'

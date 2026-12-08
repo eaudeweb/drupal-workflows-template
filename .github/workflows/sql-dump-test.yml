@@ -1,3 +1,5 @@
+# DO NOT EDIT - This file is managed by the template repository.
+# Source: https://github.com/eaudeweb/drupal-workflows-template
 on:
   workflow_dispatch:
 
@@ -5,8 +7,7 @@ name: 'Dump TEST SQL database'
 jobs:
   deploy:
     name: 'Dump SQL database'
-    runs-on:
-      labels: 'drupal-runner-v2'
+    runs-on: ${{ vars.TEST_RUNNER || 'drupal-runner-v2' }}
     steps:
       - name: 'Dump SQL database'
         uses: eaudeweb/drupal-sql-dump-action@2.x

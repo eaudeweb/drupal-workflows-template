@@ -1,9 +1,11 @@
+# DO NOT EDIT - This file is managed by the template repository.
+# Source: https://github.com/eaudeweb/drupal-workflows-template
 name: Cleanup Git Tags
 
 on:
   # cronjob trigger
-  # schedule:
-  # - cron: "0 6 * * 1"  # Every Monday 6:00 AM UTC
+  schedule:
+  - cron: "0 6 * * 1"  # Every Monday 6:00 AM UTC
   # manual trigger
   workflow_dispatch:
 
@@ -13,7 +15,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -21,3 +23,5 @@ jobs:
         with:
           keep: 50
           months: 6
+          apply: true
+          
