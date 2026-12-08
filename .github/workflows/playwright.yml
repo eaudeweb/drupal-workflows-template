@@ -1,3 +1,6 @@
+# DO NOT EDIT - This file is managed by the template repository.
+# Source: https://github.com/eaudeweb/drupal-workflows-template
+# Runs only when the ENABLE_PLAYWRIGHT repository variable is 'true', see README.md.
 name: 'Playwright tests'
 
 on:
@@ -15,9 +18,15 @@ env:
 jobs:
   visual:
     name: 'Visual tests'
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: vars.ENABLE_PLAYWRIGHT == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     timeout-minutes: 180
-    runs-on: docker # see https://helpdesk.eaudeweb.ro/issues/38046
+    runs-on: ${{ vars.PLAYWRIGHT_RUNNER || 'docker' }}
+    # Shared with the baselines refresh, so the baselines are never pulled
+    # while they are being published, and two runs do not overwrite each
+    # other's report.
+    concurrency:
+      group: playwright-baselines
+      cancel-in-progress: false
     env:
       TEST_URL: ${{ vars.TEST_URL }}
     steps:
@@ -27,6 +36,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: ${{ env.PLAYWRIGHT_DIR }}/.nvmrc
+          cache: npm
+          cache-dependency-path: ${{ env.PLAYWRIGHT_DIR }}/package-lock.json
       - name: Install dependencies
         run: npm ci
         working-directory: ${{ env.PLAYWRIGHT_DIR }}
@@ -44,22 +55,28 @@ jobs:
           NEXTCLOUD_BASE_URL: ${{ vars.NEXTCLOUD_BASE_URL }}
           NEXTCLOUD_PATH: ${{ vars.PROD_NEXTCLOUD_PATH }}
         shell: bash
+      # TEST_USERNAME/TEST_PASSWORD are the (optional) basic auth credentials.
       - name: Run Playwright tests
         run: npx playwright test --project=test
         working-directory: ${{ env.PLAYWRIGHT_DIR }}
         env:
           TEST_USERNAME: ${{ secrets.TEST_USERNAME }}
           TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
+      # The report is missing when an earlier step failed before the tests ran.
       - name: Zip Playwright report
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           cd "$PLAYWRIGHT_DIR"
+          if [ ! -d playwright-report ]; then
+            echo "No playwright-report directory, nothing to zip."
+            exit 0
+          fi
           zip -r playwright-report.zip playwright-report/ \
             --exclude "*.webm" \
             --exclude "*.zip" \
             --exclude "*.mp4"
       - name: Upload Playwright report to Nextcloud
-        if: always()
+        if: ${{ !cancelled() }}
         env:
           NEXTCLOUD_USER: ${{ secrets.NEXTCLOUD_USER }}
           NEXTCLOUD_APP_PASSWORD: ${{ secrets.NEXTCLOUD_APP_PASSWORD }}
@@ -67,6 +84,10 @@ jobs:
           NEXTCLOUD_PATH: ${{ vars.TEST_NEXTCLOUD_PATH }}
         run: |
           set -euo pipefail
+          if [ ! -f "${PLAYWRIGHT_DIR}/playwright-report.zip" ]; then
+            echo "No report to upload."
+            exit 0
+          fi
           TARGET_URL="${NEXTCLOUD_BASE_URL}/remote.php/dav/files/${NEXTCLOUD_USER}/${NEXTCLOUD_PATH}/playwright/playwright-report.zip"
           echo "Uploading to: $TARGET_URL"
           curl --fail -sS \
@@ -80,8 +101,8 @@ jobs:
   # accessibility config.
   accessibility_check:
     name: 'Check if accessibility is set up'
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    runs-on: docker # see https://helpdesk.eaudeweb.ro/issues/38046
+    if: vars.ENABLE_PLAYWRIGHT == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ${{ vars.PLAYWRIGHT_RUNNER || 'docker' }}
     outputs:
       found: ${{ steps.config.outputs.found }}
     steps:
@@ -106,7 +127,7 @@ jobs:
     name: 'Accessibility checks'
     needs: accessibility_check
     if: needs.accessibility_check.outputs.found == 'true'
-    runs-on: docker # see https://helpdesk.eaudeweb.ro/issues/38046
+    runs-on: ${{ vars.PLAYWRIGHT_RUNNER || 'docker' }}
     concurrency:
       group: ${{ github.workflow }}-accessibility-${{ github.ref }}
       cancel-in-progress: true
@@ -116,8 +137,6 @@ jobs:
     env:
       CI: 'true'
       TEST_URL: ${{ vars.TEST_URL }}
-      TEST_USERNAME: ${{ secrets.TEST_USERNAME }}
-      TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
     steps:
       # The code that was deployed, so the checks and baselines match the site.
       - name: Checkout
@@ -143,8 +162,13 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
+      # The basic auth credentials are only given to the steps that open the
+      # site, not to npm ci and the package install scripts.
       - name: Check with axe
         run: npm run a11y
+        env:
+          TEST_USERNAME: ${{ secrets.TEST_USERNAME }}
+          TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
 
       # Pa11y only writes to the console, so its output is kept in a file to
       # go with the report.
@@ -152,6 +176,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run pa11y 2>&1 | tee pa11y-output.txt
         shell: bash
+        env:
+          TEST_USERNAME: ${{ secrets.TEST_USERNAME }}
+          TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
 
       - name: Zip the report
         if: ${{ !cancelled() }}
