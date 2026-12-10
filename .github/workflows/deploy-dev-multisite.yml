@@ -63,7 +63,7 @@ jobs:
     with:
       runner:                  ${{ vars.DEV_RUNNER }}
       project_dir:             ${{ vars.DEV_PROJECT_DIR }}
-      enable_maintenance_mode: ${{ inputs.enable_maintenance_mode }}
+      enable_maintenance_mode: ${{ vars.DEV_ENABLE_MAINTENANCE_MODE || 'true' }}
       cleanup_dir:             ${{ vars.DEV_ARTIFACTS_DIR }}
       retain:                  ${{ vars.RETAIN_RELEASES }}
       deployment_url:          ${{ vars.DEV_URL }}
