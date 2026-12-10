@@ -35,12 +35,22 @@ jobs:
           fetch-depth: 1
           ref: ${{ github.event.repository.default_branch }}
 
-      - name: Setup PHP version
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ vars.PROD_PHP_VERSION }}
-          tools: composer:v2
-          coverage: none
+      # drupal-runner-v2 has the PHP versions installed as /usr/bin/phpX.Y and no
+      # sudo, so shivammathur/setup-php cannot be used. Put the production PHP
+      # first in PATH, so `composer` (#!/usr/bin/env php) runs with it.
+      - name: Select PHP version
+        env:
+          PHP_VERSION: ${{ vars.PROD_PHP_VERSION }}
+        run: |
+          PHP_BIN="/usr/bin/php${PHP_VERSION}"
+          [ -x "$PHP_BIN" ] || { echo "::error::$PHP_BIN not found on the runner (PROD_PHP_VERSION='$PHP_VERSION')"; exit 1; }
+          for TOOL in composer jq; do
+            command -v "$TOOL" > /dev/null || { echo "::error::$TOOL is not installed on the runner"; exit 1; }
+          done
+          mkdir -p "$RUNNER_TEMP/php-bin"
+          ln -sf "$PHP_BIN" "$RUNNER_TEMP/php-bin/php"
+          echo "$RUNNER_TEMP/php-bin" >> "$GITHUB_PATH"
+          PATH="$RUNNER_TEMP/php-bin:$PATH" composer --version
 
       - name: Audit composer.lock
         id: audit
@@ -66,17 +76,33 @@ jobs:
         run: |
           # Resolve for the production PHP version, but do not require every PHP
           # extension used in production to be present on the runner.
-          # --minimal-changes: touch transitive dependencies only when required.
-          OPTS=(--minimal-changes --no-progress --ignore-platform-req='ext-*' --ignore-platform-req='lib-*')
+          OPTS=(--no-progress --ignore-platform-req='ext-*' --ignore-platform-req='lib-*')
+
+          # Is any package matching $1 (a name or a 'vendor/prefix*' pattern) still
+          # reported by composer audit?
+          still_vulnerable() {
+            composer audit --locked --abandoned=ignore --format=json 2>/dev/null \
+              | jq -e --arg p "$1" '.advisories | keys | any(
+                  if ($p | endswith("*")) then startswith($p | rtrimstr("*")) else . == $p end)' > /dev/null
+          }
 
           # Each update is attempted separately: when no secure version fits the
           # constraints, composer refuses to resolve (insecure versions are blocked).
           # That must not prevent the other packages from being updated; leftovers
           # are reported by the re-audit step.
+          # --minimal-changes is tried first, to touch transitive dependencies only when
+          # required. It can keep the vulnerable version when the fix also needs one of
+          # its dependencies updated (e.g. symfony/http-kernel and symfony/http-foundation),
+          # so the update is retried without it when the package is still vulnerable.
           try_update() {
-            if ! composer update "$@" "${OPTS[@]}"; then
-              echo "::warning::composer update $1 failed, a manual update is required"
-              echo "$1" >> "$WORK/failed.txt"
+            local PKG="$1"; shift
+            if composer update "$PKG" "$@" "${OPTS[@]}" --minimal-changes && ! still_vulnerable "$PKG"; then
+              return 0
+            fi
+            echo "Retrying $PKG without --minimal-changes"
+            if ! composer update "$PKG" "$@" "${OPTS[@]}"; then
+              echo "::warning::composer update $PKG failed, a manual update is required"
+              echo "$PKG" >> "$WORK/failed.txt"
             fi
           }
           touch "$WORK/failed.txt"

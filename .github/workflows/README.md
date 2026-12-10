@@ -97,7 +97,7 @@ The PHP version used for the checks is `PROD_PHP_VERSION`. The variables below a
 The `sec-composer-update.yml` workflow runs daily at 05:30 UTC and hourly on Wednesday evening (Drupal security release window), or manually from the **Actions** tab. It:
 
 1. runs `composer audit --locked`, which reads advisories from Packagist and `packages.drupal.org` (Drupal core and contrib security advisories);
-2. updates only the vulnerable packages (`drupal/core*` together, because `drupal/core-recommended` pins core dependencies), using the `PROD_PHP_VERSION` PHP version;
+2. updates only the vulnerable packages (`drupal/core*` together, because `drupal/core-recommended` pins core dependencies), using the `PROD_PHP_VERSION` PHP version (`/usr/bin/php<version>` on the runner, with `composer` and `jq` installed, as on `drupal-runner-v2`). Each update first tries `--minimal-changes`, then retries without it when the package is still vulnerable;
 3. opens or refreshes a pull request from the `security/composer-update` branch against the default branch, listing the advisories, the version changes and the packages that still need a manual update (e.g. the fix exists only in a newer minor/major version than allowed by `composer.json`);
 4. sends a Discord notification when the pull request is created or updated, or once a day while advisories remain unresolved.
 
