@@ -120,6 +120,8 @@ All settings are optional:
 | `SEC_UPDATE_REVIEWERS`   | Variable | Comma-separated GitHub usernames requested as reviewers | |
 | `DISCORD_WEBHOOK`        | Secret   | Discord notifications (shared with the deployment workflows) | |
 
+**Note**: `SEC_UPDATE_RUNNER=ubuntu-latest` works, but `ubuntu-latest` only has current PHP version (8.3). With a different PROD_PHP_VERSION, the step fails with a clear message, unless `config.platform.php` is set in `composer.json`.
+
 #### Playwright variables
 
 The Playwright workflows (`playwright.yml`, `playwright-visual-baseline.yml`) are synced to every project, but they only run when the `ENABLE_PLAYWRIGHT` variable is `true`. In the other projects their jobs are skipped.
