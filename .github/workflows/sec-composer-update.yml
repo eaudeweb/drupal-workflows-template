@@ -26,6 +26,9 @@ jobs:
   composer-security-update:
     name: 'Update vulnerable composer packages'
     runs-on: ${{ vars.SEC_UPDATE_RUNNER || 'drupal-runner-v2' }}
+    # A stuck step (e.g. waiting for input) must not block the hourly runs queued
+    # behind it by the concurrency group. A normal run takes a few minutes.
+    timeout-minutes: 30
     env:
       COMPOSER_NO_INTERACTION: 1
     steps:
