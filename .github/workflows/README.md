@@ -73,7 +73,7 @@ Configure these in **Settings** → **Secrets and variables** → **Actions** �
 | `PROD_ROBO_FILE`           | (Optional) Disk path to the `robo.yml` file on the production server                                   | `/var/www/config/example.org/robo.yml` |
 | `PROD_LOCAL_SERVICES_FILE` | (Optional) Disk path to the local services file on the production server                               | `/var/www/config/example.org/services.local.yml` |
 | `RETAIN_RELEASES`          | (Optional) Number of releases to retain on the production server                                       | 5 |
-| `RUNNER_LABEL`             | (Optional) Label of the runner to be used for deployment                                               | `drupal-runner-v2` |
+| `PROD_RUNNER`              | (Optional) Label of the runner used by the PROD jobs - see [Runners](#runners)                         | `drupal-runner-v2` |
 | `ENABLE_NODEJS`            | (Optional) Flag to enable Node.js setup during workflow execution. When `true`, `actions/setup-node` is executed. |  `true`/`false` |
 | `NODE_VERSION_FILE`        | (Optional) Disk path to the Node.js version (e.g. `.nvmrc`, `.node-version`)                                      | `.nvmrc` |
 | `COMPILE_THEME_SCRIPT`     | (Optional) Disk path to the theme compilation script executed during the deployments - [see](https://github.com/eaudeweb/iucn.org/blob/main/.github/workflows/deploy-dev.yml#L31). If empty, the compile step is skipped. | `scripts/compile-theme.sh` |
@@ -163,7 +163,20 @@ The Playwright directory of the project must contain:
 
 The basic auth credentials are empty when the secrets are not set, so the Playwright config should only send them when they have a value.
 
-> **Note**: Each job supports the `RUNNER_LABEL` variable (`${{ vars.RUNNER_LABEL }}`) to override the default runner. If not set, the default runner label `drupal-runner-v2` is used.
+#### Runners
+
+There is no global runner variable: each environment and workflow family has its own variable. When a variable is not set, the default runner is used.
+
+| Variable Name       | Used by                                                                                                   | Default |
+|---------------------|-----------------------------------------------------------------------------------------------------------|---------|
+| `PROD_RUNNER`       | `deploy-prod*.yml`, `sql-dump-prod.yml`, `config-info-prod.yml`, the PROD dump job of `sync-test.yml` / `sync-dev.yml` | `drupal-runner-v2` |
+| `TEST_RUNNER`       | `deploy-test*.yml`, `sql-dump-test.yml`, the import and files jobs of `sync-test.yml`                    | `drupal-runner-v2` |
+| `DEV_RUNNER`        | `deploy-dev*.yml`, `sql-dump-dev.yml`, the import and files jobs of `sync-dev.yml`                       | `drupal-runner-v2` |
+| `QA_RUNNER`         | `qa-code.yml`                                                                                             | `ubuntu-latest` |
+| `SEC_UPDATE_RUNNER` | `sec-composer-update.yml`                                                                                 | `drupal-runner-v2` |
+| `PLAYWRIGHT_RUNNER` | `playwright.yml`, `playwright-visual-baseline.yml`                                                        | `docker` |
+
+`template-sync.yml`, `cleanup-tags.yml` and `sec-gitleaks.yml` always run on `ubuntu-latest`.
 
 ## Customizing Workflow Synchronization
 
